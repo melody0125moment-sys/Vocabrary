@@ -1,6 +1,10 @@
 /* スマホ用スタイル（639px以下） */
+.header-inner {
+  padding: 12px 16px 10px;
+}
+
 .container {
-  padding: 14px;
+  padding: 12px 14px;
 }
 
 .tab-nav {
@@ -11,6 +15,85 @@
 .tab-btn {
   font-size: 0.78rem;
   max-width: none;
+  padding: 8px 0;
+}
+
+.filter-card {
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+/* 再生プレイヤー：上部の空きを減らし、検索カードとの間隔を確保 */
+.mp3-player-bar {
+  top: 98px; /* スマホのヘッダー高さに合わせて微調整（90〜106pxあたり） */
+  margin-bottom: 18px;
+  padding: 12px 14px;
+}
+
+.mp3-player-top {
+  margin-bottom: 6px;
+}
+
+.mp3-now-playing {
+  font-size: 0.84rem;
+}
+
+.mp3-time-display {
+  font-size: 0.8rem;
+}
+
+.mp3-seek-row {
+  margin-bottom: 10px;
+}
+
+/* ボタンをコンパクトにして3段組に配置 */
+.mp3-controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.mp3-controls .btn {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 6px;
+  font-size: 0.78rem;
+  justify-content: center;
+}
+
+.mp3-step-btn {
+  gap: 3px;
+}
+
+.mp3-step-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* 3段目：速度（1列目）＋ 自動で次のブロックへ（2〜3列目） */
+.mp3-speed-label {
+  grid-column: 1 / 2;
+  font-size: 0.78rem;
+  gap: 4px;
+  justify-content: flex-start;
+}
+
+.mp3-speed-label select {
+  padding: 5px 4px;
+  font-size: 0.78rem;
+}
+
+.mp3-controls .chip {
+  grid-column: 2 / 4;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mp3-controls .chip span {
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  width: 100%;
+  text-align: center;
 }
 
 .sheet-filter-row {
