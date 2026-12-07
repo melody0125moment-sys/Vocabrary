@@ -548,30 +548,40 @@ function updateSelectedRangeLabel() {
 }
 function buildCurrentPlaylist() {
     if (activeTab === 'random') {
-        const selectedSheets = getSelectedRandomSheets();
-        const all = getAvailableChunksForSheets(selectedSheets).filter(e => e.chunk.audioId || e.chunk.audioUrl);
-        if (lastDrawnRandomEntry) {
-            const startIdx = all.findIndex(e => e.key === lastDrawnRandomEntry.key);
-            return startIdx >= 0 ? all.slice(startIdx) : all;
+        if (lastDrawnRandomEntry?.chunk) {
+            const c = lastDrawnRandomEntry.chunk;
+            if (!c.audioId && !c.audioUrl) return [];
+            return [{
+                sheet: lastDrawnRandomEntry.sheet,
+                chunk: c,
+                key: lastDrawnRandomEntry.key || `${lastDrawnRandomEntry.sheet}::${c.index}`
+            }];
         }
-        return all;
+        const selectedSheets = getSelectedRandomSheets();
+        return getAvailableChunksForSheets(selectedSheets).filter(e => e.chunk.audioId || e.chunk.audioUrl);
     } else {
         const chunks = vocabData.sheets?.[activeTab]?.chunks || [];
-        const all = chunks
+        const chunkVal = document.getElementById('sheet-chunk-select')?.value || 'ALL';
+        const targetChunks = chunkVal !== 'ALL'
+            ? chunks.filter(c => String(c.index) === chunkVal)
+            : chunks;
+
+        return targetChunks
             .filter(c => c.audioId || c.audioUrl)
             .map(c => ({ sheet: activeTab, chunk: c, key: `${activeTab}::${c.index}` }));
-        const chunkVal = document.getElementById('sheet-chunk-select').value;
-        if (chunkVal !== 'ALL') {
-            const startIdx = all.findIndex(e => String(e.chunk.index) === chunkVal);
-            return startIdx >= 0 ? all.slice(startIdx) : all;
-        }
-        return all;
     }
 }
 function startPlaylistFromCurrentContext(startIndex = 0) {
+    const audio = document.getElementById('chunk-audio');
     audioPlaylist = buildCurrentPlaylist();
     if (audioPlaylist.length === 0) {
-        updateNowPlayingText('再生できるmp3が見つかりません');
+        currentAudioIndex = -1;
+        if (audio) {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+        }
+        updateNowPlayingText('再生できるファイルがありません');
         return;
     }
     playTrackAt(startIndex);
@@ -584,7 +594,10 @@ async function playTrackAt(index) {
     const playBtn = document.getElementById('mp3-play-btn');
     const speedSelect = document.getElementById('mp3-speed-select');
     const track = audioPlaylist[index];
-    if (!track || (!track.chunk.audioId && !track.chunk.audioUrl)) return;
+    if (!track || (!track.chunk.audioId && !track.chunk.audioUrl)) {
+        updateNowPlayingText('再生できるファイルがありません');
+        return;
+    }
 
     currentAudioIndex = index;
 
@@ -593,6 +606,11 @@ async function playTrackAt(index) {
     if (!audioId && track.chunk.audioUrl) {
         const m = track.chunk.audioUrl.match(/[?&]id=([^&]+)/);
         if (m) audioId = m[1];
+    }
+
+    if (!audioId) {
+        updateNowPlayingText('再生できるファイルがありません');
+        return;
     }
 
     try {
@@ -631,7 +649,7 @@ async function playTrackAt(index) {
             return;
         }
         playBtn.textContent = '▶ 連続再生';
-        updateNowPlayingText('再生に失敗しました');
+        updateNowPlayingText('再生できるファイルがありません');
         showError(`音声再生エラー: ${err.message}`);
     } finally {
         if (playBtn) playBtn.disabled = false;
