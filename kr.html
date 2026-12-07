@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>韓国語</title>
+    <title>한국어</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="sp.css" media="screen and (max-width: 639px)">
 </head>
@@ -42,10 +42,37 @@
         <div id="mp3-player-bar" class="filter-card mp3-player-bar">
             <div class="mp3-player-top">
                 <span id="mp3-now-playing" class="mp3-now-playing">再生待機中</span>
+                <span id="mp3-time-display" class="mp3-time-display">0:00 / 0:00</span>
             </div>
+
+            <div class="mp3-seek-row">
+                <input type="range" id="mp3-seek-bar" class="mp3-seek-bar" min="0" max="100" step="0.1" value="0"
+                    aria-label="再生位置">
+            </div>
+
             <div class="action-row mp3-controls">
-                <button type="button" id="mp3-play-selected-btn" class="btn btn-accent">▶ 選択範囲を再生</button>
-                <button type="button" id="mp3-play-btn" class="btn btn-outline">▶ 一時停止/再開</button>
+                <button type="button" id="mp3-play-btn" style="display:none;" aria-hidden="true"></button>
+                <button type="button" id="mp3-play-selected-btn" class="btn btn-accent">
+                    <span id="mp3-play-toggle-label">▶ 再生</span>
+                </button>
+                <button type="button" id="mp3-rewind-btn" class="btn btn-outline mp3-step-btn" aria-label="5秒戻し">
+                    <svg class="mp3-step-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M8 6.5L4.5 10L8 13.5" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M5 10A7.5 7.5 0 1 1 6.7 17.3" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" />
+                    </svg>
+                    <span>5秒戻し</span>
+                </button>
+                <button type="button" id="mp3-forward-btn" class="btn btn-outline mp3-step-btn" aria-label="5秒送り">
+                    <svg class="mp3-step-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M16 6.5L19.5 10L16 13.5" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M19 10A7.5 7.5 0 1 0 17.3 17.3" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" />
+                    </svg>
+                    <span>5秒送り</span>
+                </button>
                 <button type="button" id="mp3-prev-btn" class="btn btn-outline">⏮ 前へ</button>
                 <button type="button" id="mp3-stop-btn" class="btn btn-outline">⏹ 停止</button>
                 <button type="button" id="mp3-next-btn" class="btn btn-outline">⏭ 次へ</button>
@@ -66,7 +93,6 @@
             </div>
             <audio id="chunk-audio" preload="none"></audio>
         </div>
-
         <div id="app-content" class="hidden">
             <!-- ランダム表示タブ -->
             <section id="tab-random" class="tab-content active">
@@ -84,11 +110,15 @@
                     </div>
                 </div>
 
-                <div id="random-result-meta" class="result-meta hidden"></div>
-                <div id="random-word-list" class="word-list"></div>
+                <!-- ランダム表示タブ内 -->
+        <div id="random-result-meta" class="result-meta hidden"></div>
+        <div class="list-play-bar">
+          <button type="button" id="random-play-chosen-btn" class="btn btn-outline hidden">▶ 選択範囲を再生</button>
+        </div>
+        <div id="random-word-list" class="word-list"></div>
             </section>
 
-            <!-- 各シート一覧タブ（JSで中身を切り替え・描画） -->
+            <!-- 各シート一覧タブ -->
             <section id="tab-sheet" class="tab-content">
                 <div class="filter-card sheet-filter-row">
                     <div class="form-group sheet-search-group">
@@ -107,6 +137,9 @@
                 </div>
 
                 <div id="sheet-result-meta" class="result-meta"></div>
+                <div class="list-play-bar">
+                    <button type="button" id="sheet-play-chosen-btn" class="btn btn-outline">▶ 選択範囲を再生</button>
+                </div>
                 <div id="sheet-word-list" class="word-list"></div>
             </section>
         </div>

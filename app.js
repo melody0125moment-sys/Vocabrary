@@ -33,6 +33,8 @@ let vocabData = {
 };
 let activeTab = activeConfig.defaultTab || 'random'; // 'random' またはシート名
 
+let lastDrawnRandomEntry = null;
+
 document.addEventListener('DOMContentLoaded', () => {
     if (activeConfig.title) {
         document.title = activeConfig.title;
@@ -165,9 +167,12 @@ function initRandomTab() {
     });
 
     clearBtn?.addEventListener('click', () => {
-        document.getElementById('random-chunk-select').value = '';
+        const chunkSelect = document.getElementById('random-chunk-select');
+        if (chunkSelect) chunkSelect.value = '';
+        lastDrawnRandomEntry = null;
         document.getElementById('random-result-meta').classList.add('hidden');
         document.getElementById('random-word-list').innerHTML = '';
+        updateSelectedRangeLabel();
     });
 }
 
@@ -230,6 +235,7 @@ function drawRandomChunk() {
 
     const randomIndex = Math.floor(Math.random() * candidates.length);
     const picked = candidates[randomIndex];
+    lastDrawnRandomEntry = picked;
 
     metaEl.classList.remove('hidden');
     metaEl.innerHTML = `
@@ -428,6 +434,16 @@ function initMp3Player() {
     const speedSelect = document.getElementById('mp3-speed-select');
     const sheetChunkSelect = document.getElementById('sheet-chunk-select');
     const randomChunkSelect = document.getElementById('random-chunk-select');
+    const randomPlayChosenBtn = document.getElementById('random-play-chosen-btn');
+    const sheetPlayChosenBtn = document.getElementById('sheet-play-chosen-btn');
+
+    randomPlayChosenBtn?.addEventListener('click', () => {
+        startPlaylistFromCurrentContext(0);
+    });
+
+    sheetPlayChosenBtn?.addEventListener('click', () => {
+        startPlaylistFromCurrentContext(0);
+    });
 
     if (!audio) return;
 
@@ -504,20 +520,29 @@ function initMp3Player() {
 }
 
 function updateSelectedRangeLabel() {
-    const btn = document.getElementById('mp3-play-selected-btn');
-    if (!btn) return;
+    const randomBtn = document.getElementById('random-play-chosen-btn');
+    const sheetBtn = document.getElementById('sheet-play-chosen-btn');
 
-    if (activeTab === 'random') {
-        btn.textContent = '▶ 選択範囲を再生';
-    } else {
+    if (randomBtn) {
+        if (lastDrawnRandomEntry?.chunk) {
+            const c = lastDrawnRandomEntry.chunk;
+            const label = c.label || `${lastDrawnRandomEntry.sheet}（${c.startRow}〜${c.endRow}）`;
+            randomBtn.textContent = `▶ ${label} を再生`;
+            randomBtn.classList.remove('hidden');
+        } else {
+            randomBtn.classList.add('hidden');
+        }
+    }
+
+    if (sheetBtn) {
         const chunkVal = document.getElementById('sheet-chunk-select')?.value || 'ALL';
         const chunks = vocabData.sheets?.[activeTab]?.chunks || [];
         if (chunkVal === 'ALL') {
-            btn.textContent = `▶ ${activeTab} を再生`;
+            sheetBtn.textContent = `▶ ${activeTab} を再生`;
         } else {
             const target = chunks.find(c => String(c.index) === chunkVal);
-            const label = target ? `${target.startRow}〜${target.endRow}` : chunkVal;
-            btn.textContent = `▶ ${label} を再生`;
+            const label = target ? `${activeTab}（${target.startRow}〜${target.endRow}）` : `${activeTab}（${chunkVal}）`;
+            sheetBtn.textContent = `▶ ${label} を再生`;
         }
     }
 }
@@ -525,9 +550,8 @@ function buildCurrentPlaylist() {
     if (activeTab === 'random') {
         const selectedSheets = getSelectedRandomSheets();
         const all = getAvailableChunksForSheets(selectedSheets).filter(e => e.chunk.audioId || e.chunk.audioUrl);
-        const chosenKey = document.getElementById('random-chunk-select')?.value || '';
-        if (chosenKey) {
-            const startIdx = all.findIndex(e => e.key === chosenKey);
+        if (lastDrawnRandomEntry) {
+            const startIdx = all.findIndex(e => e.key === lastDrawnRandomEntry.key);
             return startIdx >= 0 ? all.slice(startIdx) : all;
         }
         return all;
@@ -603,11 +627,14 @@ async function playTrackAt(index) {
         playBtn.textContent = '⏸ 一時停止';
         updateNowPlayingText(`再生中: ${track.chunk.label}`);
     } catch (err) {
+        if (err?.name === 'AbortError' || String(err?.message || '').includes('interrupted by a new load request')) {
+            return;
+        }
         playBtn.textContent = '▶ 連続再生';
         updateNowPlayingText('再生に失敗しました');
         showError(`音声再生エラー: ${err.message}`);
     } finally {
-        playBtn.disabled = false;
+        if (playBtn) playBtn.disabled = false;
     }
 }
 
@@ -615,3 +642,191 @@ function updateNowPlayingText(text) {
     const el = document.getElementById('mp3-now-playing');
     if (el) el.textContent = text;
 }
+
+(() => {
+  const audio = document.getElementById('chunk-audio');
+  const seekBar = document.getElementById('mp3-seek-bar');
+  const timeDisplay = document.getElementById('mp3-time-display');
+  const rewindBtn = document.getElementById('mp3-rewind-btn');
+  const forwardBtn = document.getElementById('mp3-forward-btn');
+
+  if (!audio || !seekBar || !timeDisplay || !rewindBtn || !forwardBtn) return;
+
+  let isSeeking = false;
+
+  function formatTime(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const totalSec = Math.floor(sec);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function syncSeekUi() {
+    const duration = audio.duration;
+    if (Number.isFinite(duration) && duration > 0) {
+      seekBar.max = String(duration);
+      if (!isSeeking) {
+        seekBar.value = String(audio.currentTime || 0);
+      }
+      timeDisplay.textContent = `${formatTime(audio.currentTime)} / ${formatTime(duration)}`;
+    } else {
+      seekBar.max = '100';
+      if (!isSeeking) {
+        seekBar.value = '0';
+      }
+      timeDisplay.textContent = `${formatTime(audio.currentTime)} / 0:00`;
+    }
+  }
+
+  audio.addEventListener('loadedmetadata', syncSeekUi);
+  audio.addEventListener('durationchange', syncSeekUi);
+  audio.addEventListener('timeupdate', syncSeekUi);
+  audio.addEventListener('ended', () => {
+    isSeeking = false;
+    seekBar.value = '0';
+    timeDisplay.textContent = `0:00 / ${formatTime(audio.duration)}`;
+  });
+
+  seekBar.addEventListener('pointerdown', () => {
+    isSeeking = true;
+  });
+
+  seekBar.addEventListener('input', () => {
+    isSeeking = true;
+    const targetTime = Number(seekBar.value);
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    timeDisplay.textContent = `${formatTime(targetTime)} / ${formatTime(duration)}`;
+  });
+
+  const commitSeek = () => {
+    if (!isSeeking) return;
+    const targetTime = Number(seekBar.value);
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime = Math.min(Math.max(targetTime, 0), audio.duration);
+    }
+    isSeeking = false;
+    syncSeekUi();
+  };
+
+  seekBar.addEventListener('change', commitSeek);
+  seekBar.addEventListener('pointerup', commitSeek);
+
+  rewindBtn.addEventListener('click', () => {
+    if (!Number.isFinite(audio.currentTime)) return;
+    audio.currentTime = Math.max(0, audio.currentTime - 5);
+    syncSeekUi();
+  });
+
+  forwardBtn.addEventListener('click', () => {
+    if (!Number.isFinite(audio.currentTime)) return;
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+    } else {
+      audio.currentTime += 5;
+    }
+    syncSeekUi();
+  });
+})();
+
+(() => {
+  const audio = document.getElementById('chunk-audio');
+  const mainPlayBtn = document.getElementById('mp3-play-selected-btn');
+  const stopBtn = document.getElementById('mp3-stop-btn');
+
+  if (!audio || !mainPlayBtn) return;
+
+  function setButtonText(text) {
+    const labelEl = mainPlayBtn.querySelector('#mp3-play-toggle-label');
+    if (labelEl) {
+      if (labelEl.textContent !== text) labelEl.textContent = text;
+    } else if (mainPlayBtn.textContent.trim() !== text) {
+      mainPlayBtn.textContent = text;
+    }
+  }
+
+  function syncPlayState() {
+    const isPlaying = !audio.paused && !audio.ended;
+    setButtonText(isPlaying ? '⏸ 一時停止' : '▶ 再生');
+  }
+
+  audio.addEventListener('play', syncPlayState);
+  audio.addEventListener('playing', syncPlayState);
+  audio.addEventListener('pause', syncPlayState);
+  audio.addEventListener('ended', syncPlayState);
+
+  stopBtn?.addEventListener('click', () => {
+    setButtonText('▶ 再生');
+  });
+
+  // 再生中は一時停止、一時停止中（途中位置）ならその位置から再開
+  mainPlayBtn.addEventListener(
+    'click',
+    (e) => {
+      if (!audio.paused && !audio.ended) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        audio.pause();
+        setButtonText('▶ 再生');
+        return;
+      }
+      if (audio.src && !audio.ended && audio.currentTime > 0 && currentAudioIndex >= 0) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        audio.play().catch((err) => showError(`音声再生エラー: ${err.message}`));
+        setButtonText('⏸ 一時停止');
+      }
+    },
+    true
+  );
+
+  // 既存JSが後から文言を上書きする場合に備えて軽く同期
+  const observer = new MutationObserver(() => {
+    syncPlayState();
+  });
+  observer.observe(mainPlayBtn, { childList: true, characterData: true, subtree: true });
+
+  syncPlayState();
+})();
+
+// 一時デバッグ用（原因がわかったら削除してOK）
+(() => {
+  const box = document.createElement('pre');
+  box.id = 'debug-log-box';
+  box.style.cssText = [
+    'position:fixed',
+    'bottom:12px',
+    'right:12px',
+    'z-index:9999',
+    'max-width:420px',
+    'max-height:220px',
+    'overflow:auto',
+    'padding:10px 12px',
+    'background:#1b241e',
+    'color:#e8f5e9',
+    'font-size:12px',
+    'line-height:1.4',
+    'border-radius:8px',
+    'box-shadow:0 4px 16px rgba(0,0,0,0.25)',
+    'white-space:pre-wrap'
+  ].join(';');
+  box.textContent = '[DEBUG] 起動チェック開始\n';
+  document.body.appendChild(box);
+
+  const log = (msg) => {
+    box.textContent += msg + '\n';
+    box.scrollTop = box.scrollHeight;
+  };
+
+  log('mp3-play-btn要素: ' + (document.getElementById('mp3-play-btn') ? 'あり' : 'なし(null)'));
+  log('mp3-play-selected-btn要素: ' + (document.getElementById('mp3-play-selected-btn') ? 'あり' : 'なし(null)'));
+  log('chunk-audio要素: ' + (document.getElementById('chunk-audio') ? 'あり' : 'なし(null)'));
+
+  window.addEventListener('error', (e) => {
+    log('[ERROR] ' + e.message + ' (' + (e.filename || '') + ':' + e.lineno + ')');
+  });
+
+  window.addEventListener('unhandledrejection', (e) => {
+    log('[PROMISE ERROR] ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+  });
+})();

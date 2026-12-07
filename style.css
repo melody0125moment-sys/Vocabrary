@@ -167,6 +167,34 @@ body {
   font-size: 0.88rem;
 }
 
+.mp3-time-display {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-sub, #4b5d52);
+}
+
+.mp3-seek-row {
+  margin-bottom: 12px;
+}
+
+.mp3-seek-bar {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--primary, #2f5d42);
+  cursor: pointer;
+}
+
+.mp3-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mp3-step-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
 .form-group {
   margin-bottom: 14px;
 }
@@ -285,6 +313,13 @@ body {
   border-radius: 99px;
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.list-play-bar {
+  margin: 10px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* 単語カード（1行ごとの情報を全表示） */
