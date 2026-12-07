@@ -38,7 +38,7 @@ body {
 .header-inner {
   max-width: 1040px;
   margin: 0 auto;
-  padding: 14px 24px 8px;
+  padding: 16px 24px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -64,7 +64,7 @@ body {
 
 .tab-nav {
   max-width: 1040px;
-  margin: 0 auto;
+  margin: 10px auto 0;
   display: flex;
   justify-content: center;
   padding: 0 24px;
@@ -118,6 +118,53 @@ body {
   box-shadow: var(--shadow);
   border: 1px solid var(--border);
   margin-bottom: 20px;
+}
+
+/* 再生プレイヤーをヘッダー下に固定 */
+.mp3-player-bar {
+  position: sticky;
+  top: 150px; /* .app-header の高さに合わせて微調整（90px〜110pxあたり） */
+  z-index: 90;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+
+.mp3-player-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.mp3-now-playing {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-sub, #4b5d52);
+}
+
+.mp3-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mp3-speed-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  color: var(--text-sub, #4b5d52);
+}
+
+.mp3-speed-label select {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #d2dfd4);
+  background: #fff;
+  color: inherit;
+  font-size: 0.88rem;
 }
 
 .form-group {
@@ -369,4 +416,38 @@ body {
 
 .speak-btn:hover {
   border-color: var(--primary);
+}
+
+/* ホームボタンを目立たせる */
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  margin-right: 12px; /* リフレッシュボタンとの間隔 */
+  background-color: #eef3ee;
+  color: #2f4f38;
+  border: 1px solid #b8cbbd;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.home-btn:hover {
+  background-color: #dce8de;
+  transform: translateY(-1px);
+}
+
+.home-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* 親要素が横並び（flex）の場合の念のため余白調整 */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }

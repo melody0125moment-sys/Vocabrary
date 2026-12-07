@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Vocab</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="sp.css" media="screen and (max-width: 639px)">
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <h1 class="app-title">English</h1>
+      <div class="header-actions">
+        <a href="..." class="home-btn">
+          <svg class="home-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" fill="none"
+              stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          </svg>
+          <span>ホーム</span>
+        </a>
+        <button type="button" id="refresh-btn" class="icon-btn" title="最新データを再読み込み">↻</button>
+      </div>
+    </div>
+    <nav class="tab-nav" aria-label="単語帳タブ">
+      <button type="button" class="tab-btn active" data-tab="random">ランダム表示</button>
+      <button type="button" class="tab-btn" data-tab="一般">一般</button>
+      <button type="button" class="tab-btn" data-tab="金フレ">金フレ</button>
+      <button type="button" class="tab-btn" data-tab="TOEIC問題より">TOEIC問題より</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="error-box" class="error-box hidden"></div>
+
+    <div id="loading-box" class="loading-box">
+      <div class="spinner"></div>
+      <p>スプレッドシートから単語データを読み込み中...</p>
+    </div>
+
+    <!-- mp3 連続再生プレイヤー -->
+    <div id="mp3-player-bar" class="filter-card mp3-player-bar">
+      <div class="mp3-player-top">
+        <span id="mp3-now-playing" class="mp3-now-playing">再生待機中</span>
+      </div>
+      <div class="action-row mp3-controls">
+        <button type="button" id="mp3-play-selected-btn" class="btn btn-accent">▶ 選択範囲を再生</button>
+        <button type="button" id="mp3-play-btn" class="btn btn-outline">▶ 一時停止/再開</button>
+        <button type="button" id="mp3-prev-btn" class="btn btn-outline">⏮ 前へ</button>
+        <button type="button" id="mp3-stop-btn" class="btn btn-outline">⏹ 停止</button>
+        <button type="button" id="mp3-next-btn" class="btn btn-outline">⏭ 次へ</button>
+        <label class="mp3-speed-label">
+          速度
+          <select id="mp3-speed-select">
+            <option value="0.8">0.8x</option>
+            <option value="0.9">0.9x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.1">1.1x</option>
+            <option value="1.2">1.2x</option>
+          </select>
+        </label>
+        <label class="chip">
+          <input type="checkbox" id="mp3-auto-next" checked>
+          <span>自動で次のブロックへ</span>
+        </label>
+      </div>
+      <audio id="chunk-audio" preload="none"></audio>
+    </div>
+    <div id="app-content" class="hidden">
+      <!-- ランダム表示タブ -->
+      <section id="tab-random" class="tab-content active">
+        <div class="filter-card">
+          <div class="form-group">
+            <label>対象シート（複数選択可）</label>
+            <div class="sheet-chips" id="random-sheet-chips">
+              <label class="chip"><input type="checkbox" value="一般" checked><span>一般</span></label>
+              <label class="chip"><input type="checkbox" value="金フレ" checked><span>金フレ</span></label>
+              <label class="chip"><input type="checkbox" value="TOEIC問題より" checked><span>TOEIC問題より</span></label>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button type="button" id="random-draw-btn" class="btn btn-accent">🎲 ランダム表示</button>
+            <button type="button" id="random-clear-btn" class="btn btn-outline">クリア</button>
+          </div>
+        </div>
+
+        <div id="random-result-meta" class="result-meta hidden"></div>
+        <div id="random-word-list" class="word-list"></div>
+      </section>
+
+      <!-- 各シート一覧タブ（JSで中身を切り替え・描画） -->
+      <section id="tab-sheet" class="tab-content">
+        <div class="filter-card sheet-filter-row">
+          <div class="form-group sheet-search-group">
+            <label for="sheet-search-input">キーワード検索（単語・品詞・日本語訳・例文）</label>
+            <input type="text" id="sheet-search-input" placeholder="例: duration, noun, 精製, meeting">
+          </div>
+          <div class="form-group sheet-chunk-group">
+            <label for="sheet-chunk-select">50件範囲</label>
+            <select id="sheet-chunk-select">
+              <option value="ALL">すべて表示</option>
+            </select>
+          </div>
+          <div class="sheet-filter-actions">
+            <button type="button" id="sheet-reset-btn" class="btn btn-outline">リセット</button>
+          </div>
+        </div>
+
+        <div id="sheet-result-meta" class="result-meta"></div>
+        <div id="sheet-word-list" class="word-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
