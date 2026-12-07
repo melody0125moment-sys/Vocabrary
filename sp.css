@@ -1,0 +1,33 @@
+/* スマホ用スタイル（639px以下） */
+.container {
+  padding: 14px;
+}
+
+.tab-nav {
+  padding: 0 8px;
+  gap: 4px;
+}
+
+.tab-btn {
+  font-size: 0.78rem;
+  max-width: none;
+}
+
+.sheet-filter-row {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.word-card {
+  padding: 14px;
+}
+
+.word-examples {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.row-meta {
+  margin-left: 0;
+}
