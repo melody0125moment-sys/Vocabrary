@@ -376,11 +376,18 @@ function renderWordCards(container, items) {
             ? `<button type="button" class="speak-btn" data-speak="${escapeHtml(item.word)}" title="単語を読み上げ">🔊 発音</button>`
             : '';
 
+        const exampleSpeakBtnHtml = item.example
+            ? `<button type="button" class="speak-btn example-speak-btn" data-speak="${escapeHtml(item.example)}" title="例文を読み上げ">🔊</button>`
+            : '';
+
         const hasExample = Boolean(item.example || item.exampleJa);
         const exampleHtml = hasExample
             ? `
         <div class="word-examples">
-          <div class="example-en">${escapeHtml(item.example)}</div>
+          <div class="example-en-row">
+            <span class="example-en">${escapeHtml(item.example)}</span>
+            ${exampleSpeakBtnHtml}
+          </div>
           <div class="example-ja">${escapeHtml(item.exampleJa)}</div>
         </div>
       `
