@@ -112,11 +112,11 @@
                 </div>
 
                 <!-- ランダム表示タブ内 -->
-        <div id="random-result-meta" class="result-meta hidden"></div>
-        <div class="list-play-bar">
-          <button type="button" id="random-play-chosen-btn" class="btn btn-outline hidden">▶ 選択範囲を再生</button>
-        </div>
-        <div id="random-word-list" class="word-list"></div>
+                <div id="random-result-meta" class="result-meta hidden"></div>
+                <div class="list-play-bar">
+                    <button type="button" id="random-play-chosen-btn" class="btn btn-outline hidden">▶ 選択範囲を再生</button>
+                </div>
+                <div id="random-word-list" class="word-list"></div>
             </section>
 
             <!-- 各シート一覧タブ -->
@@ -144,7 +144,14 @@
                 <div id="sheet-word-list" class="word-list"></div>
             </section>
         </div>
+
+        <div id="bottom-nav-area" class="bottom-nav-area">
+            <button type="button" id="next-batch-btn" class="next-batch-btn" style="display: none;"></button>
+        </div>
     </main>
+    <button type="button" id="scroll-top-btn" class="scroll-top-btn" aria-label="一番上へ戻る" style="display: none;">
+        ↑
+    </button>
 
     <script src="app.js"></script>
 </body>

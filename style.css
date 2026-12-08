@@ -486,3 +486,39 @@ body {
   align-items: center;
   gap: 12px;
 }
+
+.bottom-nav-area {
+  margin: 24px 0 36px;
+  display: flex;
+  justify-content: center;
+}
+
+.next-batch-btn {
+  width: 100%;
+  max-width: 420px;
+  padding: 14px 18px;
+  border: 1px solid #5e7868;
+  border-radius: 10px;
+  background-color: #5e7868;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scroll-top-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(94, 120, 104, 0.92);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  z-index: 50;
+}

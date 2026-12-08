@@ -44,6 +44,21 @@ document.addEventListener('DOMContentLoaded', () => {
     initRandomTab();
     initSheetTab();
     initMp3Player();
+    initNavigationButtons({
+        onNextRandom: () => {
+            drawRandomChunk();
+        },
+        onNextBlock: () => {
+            const chunkSelect = document.getElementById('sheet-chunk-select');
+            if (!chunkSelect) return;
+            const currentIdx = chunkSelect.selectedIndex;
+            if (currentIdx >= 0 && currentIdx + 1 < chunkSelect.options.length) {
+                chunkSelect.selectedIndex = currentIdx + 1;
+                renderSheetWords();
+                updateSelectedRangeLabel();
+            }
+        }
+    });
 
     document.getElementById('refresh-btn').addEventListener('click', () => {
         fetchVocabData();
@@ -245,6 +260,7 @@ function drawRandomChunk() {
 
     renderWordCards(listEl, picked.chunk.items);
     updateSelectedRangeLabel();
+    updateBottomNextButton({ isRandom: true, hasNextBlock: false });
 }
 
 /* 各シート一覧タブ */
@@ -341,6 +357,7 @@ function renderSheetWords() {
     if (listEl) {
         renderWordCards(listEl, filtered);
     }
+    refreshSheetBottomButton();
 }
 
 /* 単語カード描画 */
@@ -807,3 +824,73 @@ function updateNowPlayingText(text) {
   syncPlayState();
 })();
 
+// 画面一番上へ移動
+function scrollToTop() {
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth" // すぐ飛ばしたい場合は "auto" に変更
+  });
+}
+
+// 単語描画後に下部ボタンの表示・ラベルを更新する例
+// isRandom: ランダム表示中なら true、通常/ブロック表示なら false
+// hasNextBlock: 次のブロックが存在するなら true
+function updateBottomNextButton({ isRandom, hasNextBlock }) {
+  const btn = document.getElementById("next-batch-btn");
+  if (!btn) return;
+
+  if (isRandom) {
+    btn.textContent = "同じ条件で次のランダム表示";
+    btn.style.display = "block";
+    btn.dataset.mode = "random";
+  } else if (hasNextBlock) {
+    btn.textContent = "次のブロックを表示";
+    btn.style.display = "block";
+    btn.dataset.mode = "block";
+  } else {
+    btn.textContent = "";
+    btn.style.display = "none";
+    btn.dataset.mode = "";
+  }
+}
+
+// ボタンのクリックイベント登録
+function initNavigationButtons({ onNextRandom, onNextBlock }) {
+  const nextBtn = document.getElementById("next-batch-btn");
+  const topBtn = document.getElementById("scroll-top-btn");
+
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      if (nextBtn.dataset.mode === "random" && typeof onNextRandom === "function") {
+        onNextRandom();
+      } else if (nextBtn.dataset.mode === "block" && typeof onNextBlock === "function") {
+        onNextBlock();
+      }
+      scrollToTop();
+    });
+  }
+
+  if (topBtn) {
+    topBtn.addEventListener("click", scrollToTop);
+
+    window.addEventListener("scroll", () => {
+      // 少しスクロールしたら右下に表示
+      topBtn.style.display = window.scrollY > 240 ? "block" : "none";
+    }, { passive: true });
+  }
+}
+
+function refreshSheetBottomButton() {
+  if (activeTab === 'random') return;
+  const chunkSelect = document.getElementById('sheet-chunk-select');
+  const keyword = (document.getElementById('sheet-search-input')?.value || '').trim();
+  // 「すべて表示」(ALL) やキーワード検索中ではなく、次の範囲選択肢があるときだけ出す
+  const hasNextBlock = Boolean(
+    chunkSelect &&
+    !keyword &&
+    chunkSelect.value !== 'ALL' &&
+    chunkSelect.selectedIndex >= 0 &&
+    chunkSelect.selectedIndex + 1 < chunkSelect.options.length
+  );
+  updateBottomNextButton({ isRandom: false, hasNextBlock });
+}
