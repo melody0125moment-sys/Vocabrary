@@ -3,7 +3,7 @@ const LANG_CONFIG = {
     lang: 'en',
     title: 'My Vocab - 英語',
     heading: 'My Vocab（英語）',
-    gasUrl: 'https://script.google.com/macros/s/AKfycbziL1H_LNwvjlfWDexQbsaTqFr9kYuo0tPJA7FGfJaG3Fvan3TkXWWaiLwBN8_nzofi3Q/exec',
+    gasUrl: 'https://script.google.com/macros/s/AKfycbxMsRY52FFi8reetR8pzTerdWQxlfT-Xvec4_p7Gy0vBKjU4BnvvhEdxQXjhSUPB4HTYQ/exec',
     sheets: ['一般', '金フレ', 'TOEIC問題より'],
     defaultTab: 'random',
     ttsLang: 'en-US',
@@ -13,7 +13,7 @@ const LANG_CONFIG = {
     lang: 'kr',
     title: 'My Vocab - 韓国語',
     heading: 'My Vocab（韓国語）',
-    gasUrl: 'https://script.google.com/macros/s/AKfycbwcyiHMksy6bO69wlQDoSXXXV7Mm1jvoejpkjtPJ4rEdl18Gek53JHPfNQt915zI0Mv9Q/exec',
+    gasUrl: 'https://script.google.com/macros/s/AKfycbxlY-XewRAfiNLIKlhZCUXeKak1NZRVLoclqgnBmmDGIngDFvn3D3QQK_LW4NJ6o7AbEA/exec',
     // 今は「一般」のみ。今後シートが増えたら ['一般', '追加シート'] のように足す
     sheets: ['一般'],
     defaultTab: '一般',
