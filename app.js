@@ -16,7 +16,7 @@ const LANG_CONFIG = {
     gasUrl: 'https://script.google.com/macros/s/AKfycbxlY-XewRAfiNLIKlhZCUXeKak1NZRVLoclqgnBmmDGIngDFvn3D3QQK_LW4NJ6o7AbEA/exec',
     // 今は「一般」のみ。今後シートが増えたら ['一般', '追加シート'] のように足す
     sheets: ['一般'],
-    defaultTab: '一般',
+    defaultTab: 'random',
     ttsLang: 'ko-KR',
     ttsPrefix: 'ko',
   },
