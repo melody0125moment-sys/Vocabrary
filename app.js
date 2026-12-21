@@ -1,3 +1,6 @@
+/* ==========================================================================
+ * 1. 言語別設定（英語 / 韓国語）
+ * ========================================================================== */
 const LANG_CONFIG = {
   en: {
     lang: 'en',
@@ -16,18 +19,23 @@ const LANG_CONFIG = {
     gasUrl: 'https://script.google.com/macros/s/AKfycbxlY-XewRAfiNLIKlhZCUXeKak1NZRVLoclqgnBmmDGIngDFvn3D3QQK_LW4NJ6o7AbEA/exec',
     // 今は「一般」のみ。今後シートが増えたら ['一般', '追加シート'] のように足す
     sheets: ['一般'],
+    // 修正: 最初は「一般」ではなく「ランダム表示」タブを選択状態にする
     defaultTab: 'random',
     ttsLang: 'ko-KR',
     ttsPrefix: 'ko',
   },
 };
 
+// HTML側の <body data-lang="kr"> を見て現在の言語設定を決定
 const currentLang = document.body.dataset.lang === 'kr' ? 'kr' : 'en';
 const activeConfig = LANG_CONFIG[currentLang];
 
 const GAS_WEB_APP_URL = activeConfig.gasUrl;
 const SHEET_TABS = activeConfig.sheets;
 
+/* ==========================================================================
+ * 2. アプリ全体の状態管理・初期化
+ * ========================================================================== */
 let vocabData = {
     sheets: {}
 };
@@ -60,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // 手動更新ボタンでGASから最新データを再取得
     document.getElementById('refresh-btn').addEventListener('click', () => {
         fetchVocabData();
     });
@@ -69,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindSpeakEvents(document.getElementById('sheet-word-list'));
 });
 
+/* 発音ボタンのイベント委譲（単語・例文共通） */
 function bindSpeakEvents(container) {
     if (!container) return;
     container.addEventListener('click', (e) => {
@@ -78,6 +88,9 @@ function bindSpeakEvents(container) {
     });
 }
 
+/* ==========================================================================
+ * 3. GASからのデータ取得・エラー表示
+ * ========================================================================== */
 async function fetchVocabData() {
     const loadingBox = document.getElementById('loading-box');
     const appContent = document.getElementById('app-content');
@@ -130,7 +143,9 @@ function showError(message) {
     errorBox.classList.remove('hidden');
 }
 
-/* タブ切り替え */
+/* ==========================================================================
+ * 4. タブ切り替え
+ * ========================================================================== */
 function initTabs() {
     const tabButtons = document.querySelectorAll('.tab-btn');
     const randomSection = document.getElementById('tab-random');
@@ -159,6 +174,7 @@ function initTabs() {
         });
     });
 
+    // activeTab が 'random' 以外の場合のみ、対応するシートタブへ切り替える
     if (activeTab && activeTab !== 'random') {
         const matchedBtn = [...tabButtons].find(b => b.dataset.tab === activeTab);
         if (matchedBtn) {
@@ -167,7 +183,9 @@ function initTabs() {
     }
 }
 
-/* ランダム表示タブ */
+/* ==========================================================================
+ * 5. ランダム表示タブ
+ * ========================================================================== */
 function initRandomTab() {
     const chipsContainer = document.getElementById('random-sheet-chips');
     const drawBtn = document.getElementById('random-draw-btn');
@@ -263,7 +281,9 @@ function drawRandomChunk() {
     updateBottomNextButton({ isRandom: true, hasNextBlock: false });
 }
 
-/* 各シート一覧タブ */
+/* ==========================================================================
+ * 6. 各シート一覧タブ・カード描画・音声読み上げ
+ * ========================================================================== */
 function initSheetTab() {
     const searchInput = document.getElementById('sheet-search-input');
     const chunkSelect = document.getElementById('sheet-chunk-select');
@@ -281,21 +301,6 @@ function initSheetTab() {
         if (searchInput) searchInput.value = '';
         if (chunkSelect) chunkSelect.value = 'ALL';
         renderSheetWords();
-    });
-}
-
-function rebuildRandomChunkOptions() {
-    const select = document.getElementById('random-chunk-select');
-    if (!select) return;
-    const selectedSheets = getSelectedRandomSheets();
-    const candidates = getAvailableChunksForSheets(selectedSheets);
-
-    select.innerHTML = '<option value="">ランダムに1ブロック選ぶ</option>';
-    candidates.forEach(entry => {
-        const opt = document.createElement('option');
-        opt.value = entry.key;
-        opt.textContent = `${entry.chunk.label}（${entry.chunk.count}件）`;
-        select.appendChild(opt);
     });
 }
 
@@ -417,6 +422,7 @@ function escapeHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
+/* ブラウザの Web Speech API による読み上げ */
 function speakWord(text) {
   const cleanText = String(text || '').trim();
   if (!cleanText) return;
@@ -444,7 +450,9 @@ function speakWord(text) {
   window.speechSynthesis.speak(utter);
 }
 
-/* mp3 ブロック連続再生プレイヤー */
+/* ==========================================================================
+ * 7. MP3 ブロック連続再生プレイヤー
+ * ========================================================================== */
 let audioPlaylist = [];
 let currentAudioIndex = -1;
 
@@ -570,6 +578,7 @@ function updateSelectedRangeLabel() {
         }
     }
 }
+
 function buildCurrentPlaylist() {
     if (activeTab === 'random') {
         if (lastDrawnRandomEntry?.chunk) {
@@ -595,6 +604,7 @@ function buildCurrentPlaylist() {
             .map(c => ({ sheet: activeTab, chunk: c, key: `${activeTab}::${c.index}` }));
     }
 }
+
 function startPlaylistFromCurrentContext(startIndex = 0) {
     const audio = document.getElementById('chunk-audio');
     audioPlaylist = buildCurrentPlaylist();
@@ -611,6 +621,7 @@ function startPlaylistFromCurrentContext(startIndex = 0) {
     playTrackAt(startIndex);
 }
 
+// 同じMP3を何度もGASから取得しないように Blob URL をキャッシュ
 const audioBlobUrlCache = new Map();
 
 async function playTrackAt(index) {
@@ -685,6 +696,9 @@ function updateNowPlayingText(text) {
     if (el) el.textContent = text;
 }
 
+/* ==========================================================================
+ * 8. シークバー・5秒戻し/5秒送り・ダブルタップ拡大防止
+ * ========================================================================== */
 (() => {
   const audio = document.getElementById('chunk-audio');
   const seekBar = document.getElementById('mp3-seek-bar');
@@ -769,8 +783,30 @@ function updateNowPlayingText(text) {
     }
     syncSeekUi();
   });
+
+  // 修正: 5秒戻し・5秒送りを連続タップ（ダブルタップ）したときの画面ズームを防止
+  [rewindBtn, forwardBtn].forEach((btn) => {
+    btn.style.touchAction = 'manipulation';
+    let lastTouchEnd = 0;
+
+    btn.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 350) {
+        e.preventDefault();
+        btn.click();
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+
+    btn.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+    });
+  });
 })();
 
+/* ==========================================================================
+ * 9. メイン再生ボタンのラベル同期・一時停止/再開制御
+ * ========================================================================== */
 (() => {
   const audio = document.getElementById('chunk-audio');
   const mainPlayBtn = document.getElementById('mp3-play-selected-btn');
@@ -831,6 +867,9 @@ function updateNowPlayingText(text) {
   syncPlayState();
 })();
 
+/* ==========================================================================
+ * 10. スクロール・下部「次のブロック/ランダム」ボタン制御
+ * ========================================================================== */
 // 画面一番上へ移動
 function scrollToTop() {
   window.scrollTo({
@@ -839,7 +878,7 @@ function scrollToTop() {
   });
 }
 
-// 単語描画後に下部ボタンの表示・ラベルを更新する例
+// 単語描画後に下部ボタンの表示・ラベルを更新
 // isRandom: ランダム表示中なら true、通常/ブロック表示なら false
 // hasNextBlock: 次のブロックが存在するなら true
 function updateBottomNextButton({ isRandom, hasNextBlock }) {

@@ -522,3 +522,10 @@ body {
   cursor: pointer;
   z-index: 50;
 }
+
+#mp3-rewind-btn,
+#mp3-forward-btn,
+.mp3-controls button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
