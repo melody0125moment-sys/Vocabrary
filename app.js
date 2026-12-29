@@ -8,6 +8,8 @@ const LANG_CONFIG = {
     heading: 'My Vocab（英語）',
     gasUrl: 'https://script.google.com/macros/s/AKfycbxMsRY52FFi8reetR8pzTerdWQxlfT-Xvec4_p7Gy0vBKjU4BnvvhEdxQXjhSUPB4HTYQ/exec',
     sheets: ['一般', '金フレ', 'TOEIC問題より'],
+    // 「要修正」の印ボタン（GAS側が setFlag に対応している言語だけ true）
+    flagEnabled: true,
     defaultTab: 'random',
     ttsLang: 'en-US',
     ttsPrefix: 'en',
@@ -19,6 +21,8 @@ const LANG_CONFIG = {
     gasUrl: 'https://script.google.com/macros/s/AKfycbxlY-XewRAfiNLIKlhZCUXeKak1NZRVLoclqgnBmmDGIngDFvn3D3QQK_LW4NJ6o7AbEA/exec',
     // 今は「一般」のみ。今後シートが増えたら ['一般', '追加シート'] のように足す
     sheets: ['一般'],
+    // 韓国語版GASが setFlag に対応したら true にする
+    flagEnabled: false,
     // 修正: 最初は「一般」ではなく「ランダム表示」タブを選択状態にする
     defaultTab: 'random',
     ttsLang: 'ko-KR',
@@ -74,17 +78,80 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     fetchVocabData();
-    bindSpeakEvents(document.getElementById('random-word-list'));
-    bindSpeakEvents(document.getElementById('sheet-word-list'));
+    bindCardEvents(document.getElementById('random-word-list'));
+    bindCardEvents(document.getElementById('sheet-word-list'));
 });
 
-/* 発音ボタンのイベント委譲（単語・例文共通） */
-function bindSpeakEvents(container) {
+/* 発音ボタン・要修正ボタンのイベント委譲（単語カード共通） */
+function bindCardEvents(container) {
     if (!container) return;
     container.addEventListener('click', (e) => {
-        const btn = e.target.closest('.speak-btn');
-        if (!btn) return;
-        speakWord(btn.dataset.speak || '');
+        const speakBtn = e.target.closest('.speak-btn');
+        if (speakBtn) {
+            speakWord(speakBtn.dataset.speak || '');
+            return;
+        }
+        const flagBtn = e.target.closest('.flag-btn');
+        if (flagBtn) {
+            toggleWordFlag(flagBtn);
+        }
+    });
+}
+
+/* 「要修正」の印を付け外しして、スプレッドシート側にも反映する */
+async function toggleWordFlag(btn) {
+    if (btn.disabled) return;
+
+    const sheet = btn.dataset.sheet || '';
+    const row = Number(btn.dataset.row);
+    const nextFlagged = !btn.classList.contains('active');
+    const originalText = btn.textContent;
+
+    btn.disabled = true;
+    btn.textContent = '送信中…';
+
+    try {
+        const params = new URLSearchParams({
+            action: 'setFlag',
+            sheet: sheet,
+            row: String(row),
+            flagged: nextFlagged ? '1' : '0',
+            word: btn.dataset.word || '',
+            example: btn.dataset.example || ''
+        });
+        const res = await fetch(`${GAS_WEB_APP_URL}?${params.toString()}`);
+        if (!res.ok) {
+            throw new Error(`HTTPエラー: ${res.status}`);
+        }
+        const data = await res.json();
+        if (!data.ok || typeof data.flagged !== 'boolean') {
+            throw new Error(data.error || 'GAS側がまだ要修正の印に対応していない可能性があります');
+        }
+
+        updateFlagState(sheet, row, data.flagged);
+        btn.classList.toggle('active', data.flagged);
+        btn.setAttribute('aria-pressed', String(data.flagged));
+        btn.textContent = data.flagged ? '⚑ 印あり' : '⚑ 要修正';
+        btn.closest('.word-card')?.classList.toggle('flagged', data.flagged);
+    } catch (err) {
+        btn.textContent = originalText;
+        showError(`印の更新に失敗しました: ${err.message}`);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+/* 手元のデータにも印の状態を反映して、再描画しても消えないようにする */
+function updateFlagState(sheet, row, flagged) {
+    const sheetObj = vocabData.sheets?.[sheet];
+    if (!sheetObj) return;
+    (sheetObj.words || []).forEach(item => {
+        if (item.row === row) item.flagged = flagged;
+    });
+    (sheetObj.chunks || []).forEach(chunk => {
+        (chunk.items || []).forEach(item => {
+            if (item.row === row) item.flagged = flagged;
+        });
     });
 }
 
@@ -343,7 +410,9 @@ function renderSheetWords() {
                 item.pos,
                 item.meaning,
                 item.example,
-                item.exampleJa
+                item.exampleJa,
+                // 検索欄に「要修正」と入れると印を付けた単語だけに絞れる
+                item.flagged ? '要修正 ⚑' : ''
             ].join(' ').toLowerCase();
             return haystack.includes(keyword);
         })
@@ -381,6 +450,11 @@ function renderWordCards(container, items) {
             ? `<button type="button" class="speak-btn" data-speak="${escapeHtml(item.word)}" title="単語を読み上げ">🔊 発音</button>`
             : '';
 
+        const flagged = Boolean(item.flagged);
+        const flagBtnHtml = activeConfig.flagEnabled
+            ? `<button type="button" class="flag-btn${flagged ? ' active' : ''}" data-sheet="${escapeHtml(item.sheet)}" data-row="${item.row}" data-word="${escapeHtml(item.word)}" data-example="${escapeHtml(item.example)}" aria-pressed="${flagged}" title="間違い・スペルミスなどの印を付けて、スプレッドシートにも反映する">${flagged ? '⚑ 印あり' : '⚑ 要修正'}</button>`
+            : '';
+
         const exampleSpeakBtnHtml = item.example
             ? `<button type="button" class="speak-btn example-speak-btn" data-speak="${escapeHtml(item.example)}" title="例文を読み上げ">🔊</button>`
             : '';
@@ -399,11 +473,12 @@ function renderWordCards(container, items) {
             : '';
 
         return `
-      <article class="word-card">
+      <article class="word-card${flagged ? ' flagged' : ''}">
         <div class="word-header">
           <span class="word-text">${escapeHtml(item.word)}</span>
           ${posHtml}
           ${speakBtnHtml}
+          ${flagBtnHtml}
           <span class="row-meta">${escapeHtml(item.sheet)} / ${item.row}行目</span>
         </div>
         <div class="word-meaning">${escapeHtml(item.meaning)}</div>
