@@ -453,6 +453,41 @@ body {
   border-color: var(--primary);
 }
 
+/* 「要修正」の印ボタンと、印が付いたカード */
+.flag-btn {
+  background: #ffffff;
+  color: var(--text-sub);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.4;
+  touch-action: manipulation;
+}
+
+.flag-btn:hover {
+  border-color: #d97706;
+  color: #b45309;
+}
+
+.flag-btn.active {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.flag-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.word-card.flagged {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
 /* ホームボタンを目立たせる */
 .home-btn {
   display: inline-flex;
