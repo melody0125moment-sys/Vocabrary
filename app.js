@@ -21,8 +21,7 @@ const LANG_CONFIG = {
     gasUrl: 'https://script.google.com/macros/s/AKfycbxlY-XewRAfiNLIKlhZCUXeKak1NZRVLoclqgnBmmDGIngDFvn3D3QQK_LW4NJ6o7AbEA/exec',
     // 今は「一般」のみ。今後シートが増えたら ['一般', '追加シート'] のように足す
     sheets: ['一般'],
-    // 韓国語版GASが setFlag に対応したら true にする
-    flagEnabled: false,
+    flagEnabled: true,
     // 修正: 最初は「一般」ではなく「ランダム表示」タブを選択状態にする
     defaultTab: 'random',
     ttsLang: 'ko-KR',
@@ -412,7 +411,7 @@ function renderSheetWords() {
                 item.example,
                 item.exampleJa,
                 // 検索欄に「要修正」と入れると印を付けた単語だけに絞れる
-                item.flagged ? '要修正 ⚑' : ''
+                item.flagged ? '要修正 修正要否 ⚑' : ''
             ].join(' ').toLowerCase();
             return haystack.includes(keyword);
         })
