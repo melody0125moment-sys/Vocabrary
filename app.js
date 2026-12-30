@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (activeConfig.title) {
         document.title = activeConfig.title;
     }
+    showDevBadgeIfLocal();
 
     initTabs();
     initRandomTab();
@@ -176,7 +177,7 @@ async function fetchVocabData() {
     appContent.classList.add('hidden');
 
     try {
-        const res = await fetch(GAS_WEB_APP_URL);
+        const res = await fetch(`${GAS_WEB_APP_URL}?v=2`);
         if (!res.ok) {
             throw new Error(`HTTPエラー: ${res.status}`);
         }
@@ -185,7 +186,7 @@ async function fetchVocabData() {
             throw new Error(json.error || 'データ取得に失敗しました');
         }
 
-        vocabData = json;
+        vocabData = normalizeVocabData(json);
         rebuildRandomChunkOptions();
 
         if (activeTab !== 'random') {
@@ -201,6 +202,33 @@ async function fetchVocabData() {
         appContent.classList.remove('hidden');
         showError(`データの読み込みに失敗しました: ${err.message}`);
     }
+}
+
+/* 軽量形式（v=2）ではブロック内の単語一覧が省略されるので、
+   単語一覧から行番号の範囲で組み立て直す。旧形式はそのまま使える。 */
+function normalizeVocabData(json) {
+    Object.values(json.sheets || {}).forEach(sheetObj => {
+        const words = sheetObj.words || [];
+        (sheetObj.chunks || []).forEach(chunk => {
+            if (!Array.isArray(chunk.items)) {
+                chunk.items = words.filter(w => w.row >= chunk.startRow && w.row <= chunk.endRow);
+            }
+        });
+    });
+    return json;
+}
+
+/* ローカルで開いたときだけ、大きく「開発」と表示する（本番サイトでは出ない） */
+function showDevBadgeIfLocal() {
+    const host = location.hostname;
+    const isLocal = location.protocol === 'file:'
+        || host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    if (!isLocal) return;
+    const badge = document.createElement('div');
+    badge.className = 'dev-badge';
+    badge.textContent = '開発';
+    document.body.appendChild(badge);
+    document.title = `【開発】${document.title}`;
 }
 
 function showError(message) {
