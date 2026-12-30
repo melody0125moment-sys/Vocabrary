@@ -129,6 +129,7 @@ async function toggleWordFlag(btn) {
         }
 
         updateFlagState(sheet, row, data.flagged);
+        saveVocabCache(vocabData);
         btn.classList.toggle('active', data.flagged);
         btn.setAttribute('aria-pressed', String(data.flagged));
         btn.textContent = data.flagged ? '⚑ 印あり' : '⚑ 要修正';
@@ -173,8 +174,22 @@ async function fetchVocabData() {
         return;
     }
 
-    loadingBox.classList.remove('hidden');
-    appContent.classList.add('hidden');
+    // 前回のデータがあれば、まずそれをすぐ表示して、最新は裏で取り直す
+    const cached = loadVocabCache();
+    if (cached) {
+        vocabData = normalizeVocabData(cached);
+        rebuildRandomChunkOptions();
+        if (activeTab !== 'random') {
+            rebuildSheetChunkOptions(activeTab);
+            renderSheetWords();
+        }
+        loadingBox.classList.add('hidden');
+        appContent.classList.remove('hidden');
+        updateSelectedRangeLabel();
+    } else {
+        loadingBox.classList.remove('hidden');
+        appContent.classList.add('hidden');
+    }
 
     try {
         const res = await fetch(`${GAS_WEB_APP_URL}?v=2`);
@@ -187,6 +202,7 @@ async function fetchVocabData() {
         }
 
         vocabData = normalizeVocabData(json);
+        saveVocabCache(json);
         rebuildRandomChunkOptions();
 
         if (activeTab !== 'random') {
@@ -200,7 +216,51 @@ async function fetchVocabData() {
     } catch (err) {
         loadingBox.classList.add('hidden');
         appContent.classList.remove('hidden');
-        showError(`データの読み込みに失敗しました: ${err.message}`);
+        if (cached) {
+            showError(`最新データの取得に失敗したので、前回のデータを表示しています: ${err.message}`);
+        } else {
+            showError(`データの読み込みに失敗しました: ${err.message}`);
+        }
+    }
+}
+
+/* 前回のデータをブラウザに保存して、次回開いたときにすぐ表示できるようにする。
+   保存するときは raw コピーとブロック内一覧を落として軽くする（表示時に組み立て直す）。 */
+const VOCAB_CACHE_KEY = `vocabCache_v1_${currentLang}`;
+
+function saveVocabCache(json) {
+    try {
+        const slimSheets = {};
+        Object.entries(json.sheets || {}).forEach(([name, sheetObj]) => {
+            slimSheets[name] = {
+                words: (sheetObj.words || []).map(item => {
+                    const { raw, ...rest } = item;
+                    return rest;
+                }),
+                chunks: (sheetObj.chunks || []).map(chunk => {
+                    const { items, ...rest } = chunk;
+                    return rest;
+                })
+            };
+        });
+        localStorage.setItem(VOCAB_CACHE_KEY, JSON.stringify({
+            ok: true,
+            updatedAt: json.updatedAt || '',
+            sheets: slimSheets
+        }));
+    } catch (err) {
+        // 保存できなくても表示には影響しない
+    }
+}
+
+function loadVocabCache() {
+    try {
+        const text = localStorage.getItem(VOCAB_CACHE_KEY);
+        if (!text) return null;
+        const json = JSON.parse(text);
+        return json && json.sheets ? json : null;
+    } catch (err) {
+        return null;
     }
 }
 
