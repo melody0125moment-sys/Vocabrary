@@ -801,13 +801,7 @@ async function playTrackAt(index) {
     }
 
     currentAudioIndex = index;
-
-    // audioId を取得（GASから直接渡されたID、なければURLから抽出）
-    let audioId = track.chunk.audioId || '';
-    if (!audioId && track.chunk.audioUrl) {
-        const m = track.chunk.audioUrl.match(/[?&]id=([^&]+)/);
-        if (m) audioId = m[1];
-    }
+    const audioId = getTrackAudioId(track);
 
     if (!audioId) {
         updateNowPlayingText('再生できるファイルがありません');
@@ -815,29 +809,11 @@ async function playTrackAt(index) {
     }
 
     try {
-        let playableUrl = audioBlobUrlCache.get(audioId);
-
-        if (!playableUrl) {
+        if (!audioBlobUrlCache.has(audioId)) {
             updateNowPlayingText(`音声読み込み中...: ${track.chunk.label}`);
             playBtn.disabled = true;
-
-            const res = await fetch(`${GAS_WEB_APP_URL}?audioId=${encodeURIComponent(audioId)}`);
-            if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
-            const data = await res.json();
-            if (!data.ok || !data.base64) {
-                throw new Error(data.error || '音声データの取得に失敗しました');
-            }
-
-            const binaryStr = atob(data.base64);
-            const len = binaryStr.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-                bytes[i] = binaryStr.charCodeAt(i);
-            }
-            const blob = new Blob([bytes], { type: data.mimeType || 'audio/mpeg' });
-            playableUrl = URL.createObjectURL(blob);
-            audioBlobUrlCache.set(audioId, playableUrl);
         }
+        const playableUrl = await fetchAudioBlobUrl(audioId);
 
         audio.src = playableUrl;
         audio.playbackRate = Number(speedSelect?.value) || 1;
@@ -845,6 +821,13 @@ async function playTrackAt(index) {
 
         playBtn.textContent = '⏸ 一時停止';
         updateNowPlayingText(`再生中: ${track.chunk.label}`);
+
+        // 次の曲を先に読み込んでおいて、連続再生の待ち時間をなくす
+        const nextTrack = audioPlaylist[index + 1];
+        const nextAudioId = nextTrack ? getTrackAudioId(nextTrack) : '';
+        if (nextAudioId) {
+            fetchAudioBlobUrl(nextAudioId).catch(() => {});
+        }
     } catch (err) {
         if (err?.name === 'AbortError' || String(err?.message || '').includes('interrupted by a new load request')) {
             return;
@@ -855,6 +838,75 @@ async function playTrackAt(index) {
     } finally {
         if (playBtn) playBtn.disabled = false;
     }
+}
+
+function getTrackAudioId(track) {
+    if (track.chunk.audioId) return track.chunk.audioId;
+    if (track.chunk.audioUrl) {
+        const m = track.chunk.audioUrl.match(/[?&]id=([^&]+)/);
+        if (m) return m[1];
+    }
+    return '';
+}
+
+/* 音声ファイルを取得して再生できるURLにする。
+   一度取得したものはブラウザに保存して、次回からはすぐ再生できるようにする。 */
+const audioFetchPromises = new Map();
+
+function fetchAudioBlobUrl(audioId) {
+    const cached = audioBlobUrlCache.get(audioId);
+    if (cached) return Promise.resolve(cached);
+    if (audioFetchPromises.has(audioId)) return audioFetchPromises.get(audioId);
+
+    const promise = (async () => {
+        const cacheKey = `${location.origin}/vocab-audio-cache/${encodeURIComponent(audioId)}`;
+        let cache = null;
+        try {
+            cache = await caches.open('vocab-audio-v1');
+            const hit = await cache.match(cacheKey);
+            if (hit) {
+                const blob = await hit.blob();
+                const url = URL.createObjectURL(blob);
+                audioBlobUrlCache.set(audioId, url);
+                return url;
+            }
+        } catch (err) {
+            cache = null;
+        }
+
+        const res = await fetch(`${GAS_WEB_APP_URL}?audioId=${encodeURIComponent(audioId)}`);
+        if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
+        const data = await res.json();
+        if (!data.ok || !data.base64) {
+            throw new Error(data.error || '音声データの取得に失敗しました');
+        }
+
+        const binaryStr = atob(data.base64);
+        const len = binaryStr.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryStr.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: data.mimeType || 'audio/mpeg' });
+
+        if (cache) {
+            try {
+                await cache.put(cacheKey, new Response(blob, {
+                    headers: { 'Content-Type': data.mimeType || 'audio/mpeg' }
+                }));
+            } catch (err) {
+                // 保存できなくても再生はできる
+            }
+        }
+
+        const url = URL.createObjectURL(blob);
+        audioBlobUrlCache.set(audioId, url);
+        return url;
+    })();
+
+    audioFetchPromises.set(audioId, promise);
+    promise.finally(() => audioFetchPromises.delete(audioId));
+    return promise;
 }
 
 function updateNowPlayingText(text) {
