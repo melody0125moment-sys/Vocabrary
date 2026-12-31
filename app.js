@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (activeConfig.title) {
         document.title = activeConfig.title;
     }
+    showDevBadgeIfLocal();
 
     initTabs();
     initRandomTab();
@@ -128,6 +129,7 @@ async function toggleWordFlag(btn) {
         }
 
         updateFlagState(sheet, row, data.flagged);
+        saveVocabCache(vocabData);
         btn.classList.toggle('active', data.flagged);
         btn.setAttribute('aria-pressed', String(data.flagged));
         btn.textContent = data.flagged ? '⚑ 印あり' : '⚑ 要修正';
@@ -172,11 +174,25 @@ async function fetchVocabData() {
         return;
     }
 
-    loadingBox.classList.remove('hidden');
-    appContent.classList.add('hidden');
+    // 前回のデータがあれば、まずそれをすぐ表示して、最新は裏で取り直す
+    const cached = loadVocabCache();
+    if (cached) {
+        vocabData = normalizeVocabData(cached);
+        rebuildRandomChunkOptions();
+        if (activeTab !== 'random') {
+            rebuildSheetChunkOptions(activeTab);
+            renderSheetWords();
+        }
+        loadingBox.classList.add('hidden');
+        appContent.classList.remove('hidden');
+        updateSelectedRangeLabel();
+    } else {
+        loadingBox.classList.remove('hidden');
+        appContent.classList.add('hidden');
+    }
 
     try {
-        const res = await fetch(GAS_WEB_APP_URL);
+        const res = await fetch(`${GAS_WEB_APP_URL}?v=2`);
         if (!res.ok) {
             throw new Error(`HTTPエラー: ${res.status}`);
         }
@@ -185,7 +201,8 @@ async function fetchVocabData() {
             throw new Error(json.error || 'データ取得に失敗しました');
         }
 
-        vocabData = json;
+        vocabData = normalizeVocabData(json);
+        saveVocabCache(json);
         rebuildRandomChunkOptions();
 
         if (activeTab !== 'random') {
@@ -199,8 +216,83 @@ async function fetchVocabData() {
     } catch (err) {
         loadingBox.classList.add('hidden');
         appContent.classList.remove('hidden');
-        showError(`データの読み込みに失敗しました: ${err.message}`);
+        if (cached) {
+            showError(`最新データの取得に失敗したので、前回のデータを表示しています: ${err.message}`);
+        } else {
+            showError(`データの読み込みに失敗しました: ${err.message}`);
+        }
     }
+}
+
+/* 前回のデータをブラウザに保存して、次回開いたときにすぐ表示できるようにする。
+   保存するときは raw コピーとブロック内一覧を落として軽くする（表示時に組み立て直す）。 */
+const VOCAB_CACHE_KEY = `vocabCache_v1_${currentLang}`;
+
+function saveVocabCache(json) {
+    try {
+        const slimSheets = {};
+        Object.entries(json.sheets || {}).forEach(([name, sheetObj]) => {
+            slimSheets[name] = {
+                words: (sheetObj.words || []).map(item => {
+                    const { raw, ...rest } = item;
+                    return rest;
+                }),
+                chunks: (sheetObj.chunks || []).map(chunk => {
+                    const { items, ...rest } = chunk;
+                    return rest;
+                })
+            };
+        });
+        localStorage.setItem(VOCAB_CACHE_KEY, JSON.stringify({
+            ok: true,
+            updatedAt: json.updatedAt || '',
+            sheets: slimSheets
+        }));
+    } catch (err) {
+        // 保存できなくても表示には影響しない
+    }
+}
+
+function loadVocabCache() {
+    try {
+        const text = localStorage.getItem(VOCAB_CACHE_KEY);
+        if (!text) return null;
+        const json = JSON.parse(text);
+        return json && json.sheets ? json : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+/* 軽量形式（v=2）ではブロック内の単語一覧が省略されるので、
+   単語一覧から行番号の範囲で組み立て直す。旧形式はそのまま使える。 */
+function normalizeVocabData(json) {
+    Object.values(json.sheets || {}).forEach(sheetObj => {
+        const words = sheetObj.words || [];
+        (sheetObj.chunks || []).forEach(chunk => {
+            if (!Array.isArray(chunk.items)) {
+                chunk.items = words.filter(w => w.row >= chunk.startRow && w.row <= chunk.endRow);
+            }
+        });
+    });
+    return json;
+}
+
+/* ローカルで開いたときだけ、大きく「開発」と表示する（本番サイトでは出ない） */
+function showDevBadgeIfLocal() {
+    const host = location.hostname;
+    const isLocal = location.protocol === 'file:'
+        || host === 'localhost' || host === '127.0.0.1' || host === '::1'
+        || host.endsWith('.local')
+        || /^192\.168\./.test(host)
+        || /^10\./.test(host)
+        || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+    if (!isLocal) return;
+    const badge = document.createElement('div');
+    badge.className = 'dev-badge';
+    badge.textContent = '開発';
+    document.body.appendChild(badge);
+    document.title = `【開発】${document.title}`;
 }
 
 function showError(message) {
@@ -709,13 +801,7 @@ async function playTrackAt(index) {
     }
 
     currentAudioIndex = index;
-
-    // audioId を取得（GASから直接渡されたID、なければURLから抽出）
-    let audioId = track.chunk.audioId || '';
-    if (!audioId && track.chunk.audioUrl) {
-        const m = track.chunk.audioUrl.match(/[?&]id=([^&]+)/);
-        if (m) audioId = m[1];
-    }
+    const audioId = getTrackAudioId(track);
 
     if (!audioId) {
         updateNowPlayingText('再生できるファイルがありません');
@@ -723,29 +809,11 @@ async function playTrackAt(index) {
     }
 
     try {
-        let playableUrl = audioBlobUrlCache.get(audioId);
-
-        if (!playableUrl) {
+        if (!audioBlobUrlCache.has(audioId)) {
             updateNowPlayingText(`音声読み込み中...: ${track.chunk.label}`);
             playBtn.disabled = true;
-
-            const res = await fetch(`${GAS_WEB_APP_URL}?audioId=${encodeURIComponent(audioId)}`);
-            if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
-            const data = await res.json();
-            if (!data.ok || !data.base64) {
-                throw new Error(data.error || '音声データの取得に失敗しました');
-            }
-
-            const binaryStr = atob(data.base64);
-            const len = binaryStr.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-                bytes[i] = binaryStr.charCodeAt(i);
-            }
-            const blob = new Blob([bytes], { type: data.mimeType || 'audio/mpeg' });
-            playableUrl = URL.createObjectURL(blob);
-            audioBlobUrlCache.set(audioId, playableUrl);
         }
+        const playableUrl = await fetchAudioBlobUrl(audioId);
 
         audio.src = playableUrl;
         audio.playbackRate = Number(speedSelect?.value) || 1;
@@ -753,6 +821,13 @@ async function playTrackAt(index) {
 
         playBtn.textContent = '⏸ 一時停止';
         updateNowPlayingText(`再生中: ${track.chunk.label}`);
+
+        // 次の曲を先に読み込んでおいて、連続再生の待ち時間をなくす
+        const nextTrack = audioPlaylist[index + 1];
+        const nextAudioId = nextTrack ? getTrackAudioId(nextTrack) : '';
+        if (nextAudioId) {
+            fetchAudioBlobUrl(nextAudioId).catch(() => {});
+        }
     } catch (err) {
         if (err?.name === 'AbortError' || String(err?.message || '').includes('interrupted by a new load request')) {
             return;
@@ -763,6 +838,75 @@ async function playTrackAt(index) {
     } finally {
         if (playBtn) playBtn.disabled = false;
     }
+}
+
+function getTrackAudioId(track) {
+    if (track.chunk.audioId) return track.chunk.audioId;
+    if (track.chunk.audioUrl) {
+        const m = track.chunk.audioUrl.match(/[?&]id=([^&]+)/);
+        if (m) return m[1];
+    }
+    return '';
+}
+
+/* 音声ファイルを取得して再生できるURLにする。
+   一度取得したものはブラウザに保存して、次回からはすぐ再生できるようにする。 */
+const audioFetchPromises = new Map();
+
+function fetchAudioBlobUrl(audioId) {
+    const cached = audioBlobUrlCache.get(audioId);
+    if (cached) return Promise.resolve(cached);
+    if (audioFetchPromises.has(audioId)) return audioFetchPromises.get(audioId);
+
+    const promise = (async () => {
+        const cacheKey = `${location.origin}/vocab-audio-cache/${encodeURIComponent(audioId)}`;
+        let cache = null;
+        try {
+            cache = await caches.open('vocab-audio-v1');
+            const hit = await cache.match(cacheKey);
+            if (hit) {
+                const blob = await hit.blob();
+                const url = URL.createObjectURL(blob);
+                audioBlobUrlCache.set(audioId, url);
+                return url;
+            }
+        } catch (err) {
+            cache = null;
+        }
+
+        const res = await fetch(`${GAS_WEB_APP_URL}?audioId=${encodeURIComponent(audioId)}`);
+        if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
+        const data = await res.json();
+        if (!data.ok || !data.base64) {
+            throw new Error(data.error || '音声データの取得に失敗しました');
+        }
+
+        const binaryStr = atob(data.base64);
+        const len = binaryStr.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryStr.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: data.mimeType || 'audio/mpeg' });
+
+        if (cache) {
+            try {
+                await cache.put(cacheKey, new Response(blob, {
+                    headers: { 'Content-Type': data.mimeType || 'audio/mpeg' }
+                }));
+            } catch (err) {
+                // 保存できなくても再生はできる
+            }
+        }
+
+        const url = URL.createObjectURL(blob);
+        audioBlobUrlCache.set(audioId, url);
+        return url;
+    })();
+
+    audioFetchPromises.set(audioId, promise);
+    promise.finally(() => audioFetchPromises.delete(audioId));
+    return promise;
 }
 
 function updateNowPlayingText(text) {
