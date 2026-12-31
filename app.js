@@ -282,7 +282,11 @@ function normalizeVocabData(json) {
 function showDevBadgeIfLocal() {
     const host = location.hostname;
     const isLocal = location.protocol === 'file:'
-        || host === 'localhost' || host === '127.0.0.1' || host === '::1';
+        || host === 'localhost' || host === '127.0.0.1' || host === '::1'
+        || host.endsWith('.local')
+        || /^192\.168\./.test(host)
+        || /^10\./.test(host)
+        || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
     if (!isLocal) return;
     const badge = document.createElement('div');
     badge.className = 'dev-badge';
